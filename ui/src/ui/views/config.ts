@@ -22,6 +22,7 @@ export type ConfigProps = {
   saving: boolean;
   applying: boolean;
   updating: boolean;
+  allowUpdateAction?: boolean;
   connected: boolean;
   schema: unknown;
   schemaLoading: boolean;
@@ -660,6 +661,7 @@ export function resetConfigViewStateForTests() {
 
 export function renderConfig(props: ConfigProps) {
   const showModeToggle = props.showModeToggle ?? false;
+  const allowUpdateAction = props.allowUpdateAction ?? false;
   const validity = props.valid == null ? "unknown" : props.valid ? "valid" : "invalid";
   const includeVirtualSections = props.includeVirtualSections ?? true;
   const include = props.includeSections?.length ? new Set(props.includeSections) : null;
@@ -797,13 +799,17 @@ export function renderConfig(props: ConfigProps) {
             >
               ${props.applying ? "Applying…" : "Apply"}
             </button>
-            <button
-              class="btn btn--sm"
-              ?disabled=${!canUpdate}
-              @click=${props.onUpdate}
-            >
-              ${props.updating ? "Updating…" : "Update"}
-            </button>
+            ${
+              allowUpdateAction
+                ? html`<button
+                    class="btn btn--sm"
+                    ?disabled=${!canUpdate}
+                    @click=${props.onUpdate}
+                  >
+                    ${props.updating ? "Updating…" : "Update"}
+                  </button>`
+                : nothing
+            }
           </div>
         </div>
 

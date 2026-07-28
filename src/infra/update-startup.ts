@@ -70,6 +70,14 @@ const AUTO_STABLE_DELAY_HOURS_DEFAULT = 6;
 const AUTO_STABLE_JITTER_HOURS_DEFAULT = 12;
 const AUTO_BETA_CHECK_INTERVAL_HOURS_DEFAULT = 1;
 
+function resolveManagedUpdateMode(cfg: ReturnType<typeof loadConfig>): boolean {
+  const update = cfg.update;
+  if (!update || typeof update !== "object" || Array.isArray(update)) {
+    return true;
+  }
+  return update.managedMode === true;
+}
+
 function shouldSkipCheck(allowInTests: boolean): boolean {
   if (allowInTests) {
     return false;
@@ -317,6 +325,9 @@ export async function runGatewayUpdateCheck(params: {
     return;
   }
   if (params.isNixMode) {
+    return;
+  }
+  if (resolveManagedUpdateMode(params.cfg)) {
     return;
   }
   const auto = resolveAutoUpdatePolicy(params.cfg);

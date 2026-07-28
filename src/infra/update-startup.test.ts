@@ -431,4 +431,50 @@ describe("update-startup", () => {
     expect(typeof stop).toBe("function");
     stop();
   });
+
+  it("skips update check in managed mode", async () => {
+    const log = { info: vi.fn() };
+
+    await runGatewayUpdateCheck({
+      cfg: { update: { managedMode: true } },
+      log,
+      isNixMode: false,
+      allowInTests: true,
+    });
+
+    expect(log.info).not.toHaveBeenCalled();
+    await expect(fs.stat(path.join(tempDir, "update-check.json"))).rejects.toThrow();
+  });
+
+  it("skips update check when update section is missing (default managed)", async () => {
+    const log = { info: vi.fn() };
+
+    await runGatewayUpdateCheck({
+      cfg: {},
+      log,
+      isNixMode: false,
+      allowInTests: true,
+    });
+
+    expect(log.info).not.toHaveBeenCalled();
+    expect(checkUpdateStatus).not.toHaveBeenCalled();
+    await expect(fs.stat(path.join(tempDir, "update-check.json"))).rejects.toThrow();
+  });
+
+  it("runs update check when managedMode is false", async () => {
+    mockPackageUpdateStatus("latest", "2.0.0");
+    const log = { info: vi.fn() };
+
+    await runGatewayUpdateCheck({
+      cfg: { update: { managedMode: false, channel: "stable" } },
+      log,
+      isNixMode: false,
+      allowInTests: true,
+    });
+
+    expect(checkUpdateStatus).toHaveBeenCalled();
+    expect(log.info).toHaveBeenCalledWith(
+      expect.stringContaining("update available (latest): v2.0.0"),
+    );
+  });
 });
