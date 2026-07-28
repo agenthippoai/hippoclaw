@@ -103,7 +103,13 @@ function createExternalAgentReplyResolver(
     // forwarding as text (which would bypass session reset and confuse the agent).
     const rawCmd = (ctx.CommandBody ?? ctx.RawBody ?? ctx.Body ?? "").trim().toLowerCase();
     if (rawCmd === "/new" || rawCmd === "/reset") {
-      const sessionKey = ctx.SessionKey;
+      // Reset the conversation the user is actually in, not the slash command's own
+      // session. Native commands carry the bound conversation in CommandTargetSessionKey
+      // (ctx.SessionKey is the throwaway `<channel>:slash:<peer>` key); using SessionKey here
+      // would reset/remap the slash route and leave the real chat untouched.
+      const targetSessionKey =
+        ctx.CommandSource === "native" ? ctx.CommandTargetSessionKey?.trim() : undefined;
+      const sessionKey = targetSessionKey || ctx.SessionKey;
       const result = await requestNewExternalSession(agentId, channel, undefined, sessionKey);
       if (result.success) {
         return { text: "✅ New session started." };

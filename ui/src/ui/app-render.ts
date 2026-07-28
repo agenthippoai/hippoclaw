@@ -281,6 +281,17 @@ function resolveAssistantAvatarUrl(state: AppViewState): string | undefined {
   return identity?.avatarUrl;
 }
 
+function resolveManagedUpdateMode(config: Record<string, unknown> | null): boolean {
+  if (!config) {
+    return true;
+  }
+  const update = config.update;
+  if (!update || typeof update !== "object" || Array.isArray(update)) {
+    return true;
+  }
+  return (update as { managedMode?: unknown }).managedMode === true;
+}
+
 export function renderApp(state: AppViewState) {
   const updatableState = state as AppViewState & { requestUpdate?: () => void };
   const requestHostUpdate =
@@ -311,6 +322,7 @@ export function renderApp(state: AppViewState) {
   const chatAvatarUrl = state.chatAvatarUrl ?? assistantAvatarUrl ?? null;
   const configValue =
     state.configForm ?? (state.configSnapshot?.config as Record<string, unknown> | null);
+  const managedUpdateMode = resolveManagedUpdateMode(configValue);
   const basePath = normalizeBasePath(state.basePath ?? "");
   const resolvedAgentId =
     state.agentsSelectedId ??
@@ -561,7 +573,8 @@ export function renderApp(state: AppViewState) {
         ${
           state.updateAvailable &&
           state.updateAvailable.latestVersion !== state.updateAvailable.currentVersion &&
-          !isUpdateBannerDismissed(state.updateAvailable)
+          !isUpdateBannerDismissed(state.updateAvailable) &&
+          !managedUpdateMode
             ? html`<div class="update-banner callout danger" role="alert">
               <strong>Update available:</strong> v${state.updateAvailable.latestVersion}
               (running v${state.updateAvailable.currentVersion}).
@@ -1455,6 +1468,7 @@ export function renderApp(state: AppViewState) {
                 saving: state.configSaving,
                 applying: state.configApplying,
                 updating: state.updateRunning,
+                allowUpdateAction: !managedUpdateMode,
                 connected: state.connected,
                 schema: state.configSchema,
                 schemaLoading: state.configSchemaLoading,
@@ -1550,6 +1564,7 @@ export function renderApp(state: AppViewState) {
                 saving: state.configSaving,
                 applying: state.configApplying,
                 updating: state.updateRunning,
+                allowUpdateAction: !managedUpdateMode,
                 connected: state.connected,
                 schema: state.configSchema,
                 schemaLoading: state.configSchemaLoading,
@@ -1614,6 +1629,7 @@ export function renderApp(state: AppViewState) {
                 saving: state.configSaving,
                 applying: state.configApplying,
                 updating: state.updateRunning,
+                allowUpdateAction: !managedUpdateMode,
                 connected: state.connected,
                 schema: state.configSchema,
                 schemaLoading: state.configSchemaLoading,
@@ -1678,6 +1694,7 @@ export function renderApp(state: AppViewState) {
                 saving: state.configSaving,
                 applying: state.configApplying,
                 updating: state.updateRunning,
+                allowUpdateAction: !managedUpdateMode,
                 connected: state.connected,
                 schema: state.configSchema,
                 schemaLoading: state.configSchemaLoading,
@@ -1742,6 +1759,7 @@ export function renderApp(state: AppViewState) {
                 saving: state.configSaving,
                 applying: state.configApplying,
                 updating: state.updateRunning,
+                allowUpdateAction: !managedUpdateMode,
                 connected: state.connected,
                 schema: state.configSchema,
                 schemaLoading: state.configSchemaLoading,
@@ -1806,6 +1824,7 @@ export function renderApp(state: AppViewState) {
                 saving: state.configSaving,
                 applying: state.configApplying,
                 updating: state.updateRunning,
+                allowUpdateAction: !managedUpdateMode,
                 connected: state.connected,
                 schema: state.configSchema,
                 schemaLoading: state.configSchemaLoading,
