@@ -38,7 +38,8 @@ Current OpenClaw releases use date-based versioning.
   - `latest` = stable
   - `beta` = prerelease/testing
 - Dev is the moving head of `main`, not a normal git-tagged release.
-- The release workflow enforces the current stable/beta tag formats and rejects versions whose CalVer date is more than 2 UTC calendar days away from the release date.
+- HippoClaw npm releases derive the published version from the git tag (`vYYYY.M.D` → `@agenthippo-ai/hippoclaw@YYYY.M.D`); `package.json` stays on the workspace `openclaw` name for local dev.
+- The release workflow enforces the current stable/beta tag formats, requires the tagged commit to be on `main`, and rejects CalVer dates more than 2 UTC calendar days away from the release date.
 
 Historical note:
 
@@ -69,9 +70,11 @@ Historical note:
 4. **Validation**
 
 - [ ] `pnpm build`
+- [ ] `pnpm ui:build`
 - [ ] `pnpm check`
 - [ ] `pnpm test` (or `pnpm test:coverage` if you need coverage output)
 - [ ] `pnpm release:check` (verifies npm pack contents)
+- [ ] `pnpm release:hippoclaw:npm:dry-run` (builds the staged `@agenthippo-ai/hippoclaw` pack locally)
 - [ ] `OPENCLAW_INSTALL_SMOKE_SKIP_NONROOT=1 pnpm test:install:smoke` (Docker install smoke test, fast path; required before release)
   - If the immediate previous npm release is known broken, set `OPENCLAW_INSTALL_SMOKE_PREVIOUS=<last-good-version>` or `OPENCLAW_INSTALL_SMOKE_SKIP_PREVIOUS=1` for the preinstall step.
 - [ ] (Optional) Full installer smoke (adds non-root + CLI coverage): `pnpm test:install:smoke`
@@ -93,20 +96,21 @@ Historical note:
 6. **Publish (npm)**
 
 - [ ] Confirm git status is clean; commit and push as needed.
-- [ ] Confirm npm trusted publishing is configured for the `openclaw` package.
-- [ ] Push the matching git tag to trigger `.github/workflows/openclaw-npm-release.yml`.
-  - Stable tags publish to npm `latest`.
-  - Beta tags publish to npm `beta`.
-  - The workflow rejects tags that do not match `package.json`, are not on `main`, or whose CalVer date is more than 2 UTC calendar days away from the release date.
-- [ ] Verify the registry: `npm view openclaw version`, `npm view openclaw dist-tags`, and `npx -y openclaw@X.Y.Z --version` (or `--help`).
+- [ ] Confirm npm trusted publishing is configured for `@agenthippo-ai/hippoclaw`.
+- [ ] Push the matching git tag to trigger `.github/workflows/hippoclaw-npm-release.yml`.
+  - Stable tags (`vYYYY.M.D`) publish `@agenthippo-ai/hippoclaw@YYYY.M.D` to npm `latest`.
+  - Beta tags (`vYYYY.M.D-beta.N`) publish to npm `beta`.
+  - The workflow runs `pnpm check`, `pnpm release:check`, and `release:hippoclaw:npm:check` before publish.
+  - The publish script strips forbidden macOS app bundles (for example `dist/OpenClaw.app/`) from the staged tarball.
+- [ ] Verify the registry: `npm view @agenthippo-ai/hippoclaw version`, `npm view @agenthippo-ai/hippoclaw dist-tags`, and `npx -y @agenthippo-ai/hippoclaw@X.Y.Z --version` (or `--help`).
 
 ### Troubleshooting (notes from 2.0.0-beta2 release)
 
-- **npm pack/publish hangs or produces huge tarball**: the macOS app bundle in `dist/OpenClaw.app` (and release zips) get swept into the package. Fix by whitelisting publish contents via `package.json` `files` (include dist subdirs, docs, skills; exclude app bundles). Confirm with `npm pack --dry-run` that `dist/OpenClaw.app` is not listed.
+- **npm pack/publish hangs or produces huge tarball**: the macOS app bundle in `dist/OpenClaw.app` (and release zips) can get swept into the package. The hippoclaw publish script removes `dist/OpenClaw.app/` from the staged pack; confirm with `pnpm release:hippoclaw:npm:dry-run` and `npm pack --dry-run` that it is not listed.
 - **npm auth web loop for dist-tags**: use legacy auth to get an OTP prompt:
-  - `NPM_CONFIG_AUTH_TYPE=legacy npm dist-tag add openclaw@X.Y.Z latest`
+  - `NPM_CONFIG_AUTH_TYPE=legacy npm dist-tag add @agenthippo-ai/hippoclaw@X.Y.Z latest`
 - **`npx` verification fails with `ECOMPROMISED: Lock compromised`**: retry with a fresh cache:
-  - `NPM_CONFIG_CACHE=/tmp/npm-cache-$(date +%s) npx -y openclaw@X.Y.Z --version`
+  - `NPM_CONFIG_CACHE=/tmp/npm-cache-$(date +%s) npx -y @agenthippo-ai/hippoclaw@X.Y.Z --version`
 - **Tag needs repointing after a late fix**: force-update and push the tag, then ensure the GitHub release assets still match:
   - `git tag -f vX.Y.Z && git push -f origin vX.Y.Z`
 
@@ -117,7 +121,7 @@ Historical note:
 - [ ] Create/refresh the GitHub release for `vX.Y.Z` with **title `openclaw X.Y.Z`** (not just the tag); body should include the **full** changelog section for that version (Highlights + Changes + Fixes), inline (no bare links), and **must not repeat the title inside the body**.
 - [ ] Attach artifacts: `npm pack` tarball (optional), `OpenClaw-X.Y.Z.zip`, and `OpenClaw-X.Y.Z.dSYM.zip` (if generated).
 - [ ] Commit the updated `appcast.xml` and push it (Sparkle feeds from main).
-- [ ] From a clean temp directory (no `package.json`), run `npx -y openclaw@X.Y.Z send --help` to confirm install/CLI entrypoints work.
+- [ ] From a clean temp directory (no `package.json`), run `npx -y @agenthippo-ai/hippoclaw@X.Y.Z send --help` to confirm install/CLI entrypoints work.
 - [ ] Announce/share release notes.
 
 ## Plugin publish scope (npm)
