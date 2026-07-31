@@ -104,6 +104,18 @@ Historical note:
   - The publish script strips forbidden macOS app bundles (for example `dist/OpenClaw.app/`) from the staged tarball.
 - [ ] Verify the registry: `npm view @agenthippo-ai/hippoclaw version`, `npm view @agenthippo-ai/hippoclaw dist-tags`, and `npx -y @agenthippo-ai/hippoclaw@X.Y.Z --version` (or `--help`).
 
+6b. **Publish (Docker / GHCR)**
+
+- [ ] Pushing a `v*` tag (or `main`) triggers `.github/workflows/docker-release.yml`, which builds multi-arch manifests and **cosign-signs** every pushed tag (`:VERSION`, `:VERSION-slim`, and `:latest`/`:slim` on stable semver tags).
+- [ ] Verify a signed image:
+
+```bash
+cosign verify \
+  --certificate-identity-regexp '^https://github\.com/agenthippoai/hippoclaw/\.github/workflows/docker-release\.yml@refs/.+$' \
+  --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
+  ghcr.io/agenthippoai/hippoclaw:2026.3.13
+```
+
 ### Troubleshooting (notes from 2.0.0-beta2 release)
 
 - **npm pack/publish hangs or produces huge tarball**: the macOS app bundle in `dist/OpenClaw.app` (and release zips) can get swept into the package. The hippoclaw publish script removes `dist/OpenClaw.app/` from the staged pack; confirm with `pnpm release:hippoclaw:npm:dry-run` and `npm pack --dry-run` that it is not listed.

@@ -307,3 +307,67 @@ jobs:
           docker buildx imagetools create "${args[@]}" \
             ${{ needs.build-amd64.outputs.slim-digest }} \
             ${{ needs.build-arm64.outputs.slim-digest }}
+
+  sign-manifests:
+    runs-on: blacksmith-16vcpu-ubuntu-2404
+    permissions:
+      packages: read
+      id-token: write
+      contents: read
+    needs: create-manifest
+    env:
+      COSIGN_CERT_IDENTITY_REGEXP: '^https://github\.com/agenthippoai/hippoclaw/\.github/workflows/docker-release\.yml@refs/.+$'
+      COSIGN_OIDC_ISSUER: https://token.actions.githubusercontent.com
+    steps:
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3.10.1
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve manifest tags to sign
+        id: tags
+        shell: bash
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+        run: |
+          set -euo pipefail
+          tags=()
+          if [[ "${GITHUB_REF}" == "refs/heads/main" ]]; then
+            tags+=("${IMAGE}:main" "${IMAGE}:main-slim")
+          fi
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            version="${GITHUB_REF#refs/tags/v}"
+            tags+=("${IMAGE}:${version}" "${IMAGE}:${version}-slim")
+            if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?$ ]]; then
+              tags+=("${IMAGE}:latest" "${IMAGE}:slim")
+            fi
+          fi
+          if [[ ${#tags[@]} -eq 0 ]]; then
+            echo "::error::No manifest tags resolved for ref ${GITHUB_REF}"
+            exit 1
+          fi
+          {
+            echo "value<<EOF"
+            printf "%s\n" "${tags[@]}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Sign and verify manifest tags (keyless cosign)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t tags <<< "${{ steps.tags.outputs.value }}"
+          for ref in "${tags[@]}"; do
+            [ -z "$ref" ] && continue
+            echo "Signing ${ref}"
+            COSIGN_YES=1 cosign sign "${ref}"
+            cosign verify \
+              --certificate-identity-regexp "${COSIGN_CERT_IDENTITY_REGEXP}" \
+              --certificate-oidc-issuer "${COSIGN_OIDC_ISSUER}" \
+              "${ref}"
+          done
