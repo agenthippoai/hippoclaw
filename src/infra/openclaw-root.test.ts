@@ -133,6 +133,18 @@ describe("resolveOpenClawPackageRoot", () => {
     expect(resolveOpenClawPackageRootSync({ argv1 })).toBe(pkgRoot);
   });
 
+  it("resolves the published fork package name", async () => {
+    const pkgRoot = fx("hippoclaw-global");
+    setFile(
+      path.join(pkgRoot, "package.json"),
+      JSON.stringify({ name: "@agenthippo-ai/hippoclaw" }),
+    );
+    const moduleUrl = pathToFileURL(path.join(pkgRoot, "dist", "index.js")).toString();
+
+    expect(resolveOpenClawPackageRootSync({ moduleUrl })).toBe(pkgRoot);
+    await expect(resolveOpenClawPackageRoot({ moduleUrl })).resolves.toBe(pkgRoot);
+  });
+
   it("prefers moduleUrl candidates", async () => {
     const pkgRoot = fx("moduleurl");
     setFile(path.join(pkgRoot, "package.json"), JSON.stringify({ name: "openclaw" }));
